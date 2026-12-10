@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createOfflineAdapter } from "./offlineAdapter";
 import { createFirebaseAdapter, firebaseEnvConfigured } from "./firebaseAdapter";
+import { createPocketbaseAdapter, pocketbaseEnvConfigured } from "./pocketbaseAdapter";
 
 // Fonte de dados ativa: "offline" (padrão, seguro) ou "firebase" (só se
 // VITE_DATA_SOURCE=firebase E as variáveis VITE_FIREBASE_* estiverem
@@ -9,6 +10,12 @@ import { createFirebaseAdapter, firebaseEnvConfigured } from "./firebaseAdapter"
 const DataContext = createContext(null);
 
 function resolveAdapter() {
+  // Banco próprio na VPS (PocketBase) — ver pocketbaseAdapter.js.
+  if (import.meta.env.VITE_DATA_SOURCE === "pocketbase") {
+    if (pocketbaseEnvConfigured()) return createPocketbaseAdapter();
+    console.warn("[DataProvider] VITE_DATA_SOURCE=pocketbase mas VITE_PB_URL/VITE_PB_APP_USER/VITE_PB_APP_PASS não estão definidas — usando offline.");
+    return createOfflineAdapter();
+  }
   const wantsFirebase = import.meta.env.VITE_DATA_SOURCE === "firebase";
   if (wantsFirebase && firebaseEnvConfigured()) return createFirebaseAdapter();
   if (wantsFirebase && !firebaseEnvConfigured()) {

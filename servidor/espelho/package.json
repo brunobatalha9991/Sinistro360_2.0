@@ -1,0 +1,8 @@
+{
+  "name": "sinistro360-espelho",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "firebase": "12.18.0"
+  }
+}
