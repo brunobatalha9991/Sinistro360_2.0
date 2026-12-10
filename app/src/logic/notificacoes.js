@@ -66,11 +66,55 @@ export function aplicarAlertaCI(notifs, { taskId, userIds, tipo, texto, at, extr
     enviados.push(uid);
   });
   if (!enviados.length) return { notifs: lista, enviados };
-  const next = lista.map((n) => (substituir.has(n.id) ? { ...n, read: true, tratadaEm: at, resolvidaMotivo: "substituída por um alerta mais recente desta CI" } : n));
+  // Alerta repetido (mesma CI, mesma pessoa, mesmo tipo) REAPROVEITA a
+  // notificação que já existe — volta a ficar não lida, com hora e texto
+  // novos e um contador — em vez de criar outra. Antes cada repetição (a
+  // cada 5 min) virava um registro novo: uma CI parada chegou a gerar 389
+  // notificações pra mesma pessoa (60 mil no total, dez/2026).
+  const reaproveitar = new Map(); // id da notificação -> uid
   enviados.forEach((uid) => {
-    next.push({ id: novoId(), taskId, userId: uid, text: texto, at, read: false, emergencia: false, criacao: false, tipo, ...(extra || {}) });
+    const mesmas = lista
+      .filter((n) => n.taskId === taskId && n.userId === uid && tipoAlertaCI(n) === tipo)
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    if (mesmas.length) reaproveitar.set(mesmas[0].id, uid);
+  });
+  const novo = (id, uid, anterior) => ({
+    id, taskId, userId: uid, text: texto, at, read: false, emergencia: false, criacao: false, tipo, ...(extra || {}),
+    ...(anterior ? { contagem: (anterior.contagem || 1) + 1, primeiroAlertaEm: anterior.primeiroAlertaEm || anterior.at } : {}),
+  });
+  const next = lista.map((n) => {
+    if (reaproveitar.has(n.id)) return novo(n.id, reaproveitar.get(n.id), n);
+    if (substituir.has(n.id)) return { ...n, read: true, tratadaEm: at, resolvidaMotivo: "substituída por um alerta mais recente desta CI" };
+    return n;
+  });
+  const jaAtendidos = new Set(reaproveitar.values());
+  enviados.forEach((uid) => {
+    if (!jaAtendidos.has(uid)) next.push(novo(novoId(), uid, null));
   });
   return { notifs: next, enviados };
+}
+
+// Aviso de mudança de desempenho (📊) pros gestores: um por gestor e por
+// pessoa acompanhada, POR DIA (data local `hojeISO`) — a mudança seguinte do
+// mesmo dia atualiza o mesmo aviso (volta a não lido, texto novo, contador).
+export function aplicarAvisoDesempenho(notifs, { gestores, alvoId, texto, at, hojeISO, novoId }) {
+  const lista = notifs || [];
+  if (!gestores || !gestores.length) return lista;
+  const doDia = (n) => n.tipo === "desempenho_mudanca" && n.alvoId === alvoId && n.diaAviso === hojeISO;
+  const atendidos = new Set();
+  const next = lista.map((n) => {
+    if (!doDia(n) || !gestores.includes(n.userId) || atendidos.has(n.userId)) return n;
+    atendidos.add(n.userId);
+    return {
+      id: n.id, taskId: "__desempenho__", userId: n.userId, text: texto, at, read: false, emergencia: false, criacao: false,
+      tipo: "desempenho_mudanca", alvoId, diaAviso: hojeISO, contagem: (n.contagem || 1) + 1,
+    };
+  });
+  gestores.forEach((g) => {
+    if (atendidos.has(g)) return;
+    next.push({ id: novoId(), taskId: "__desempenho__", userId: g, text: texto, at, read: false, emergencia: false, criacao: false, tipo: "desempenho_mudanca", alvoId, diaAviso: hojeISO });
+  });
+  return next;
 }
 
 // Resolve todos os alertas abertos da família desta CI (todas as pessoas).

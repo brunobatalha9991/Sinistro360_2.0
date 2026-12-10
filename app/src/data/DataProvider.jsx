@@ -73,7 +73,9 @@ export function DataProvider({ children }) {
   // Offline tem tudo na hora; no Firebase, só depois do 1º retrato da coleção.
   const recordCarregado = (key) => (adapter.recordCarregado ? adapter.recordCarregado(key) : true);
 
-  const value = { mode: adapter.mode, records, config, saveRecord, saveConfig, syncStatus, recordCarregado };
+  // Só o banco da VPS tem arquivo de notificações antigas (null nos demais).
+  const consultarArquivo = adapter.consultarArquivo || null;
+  const value = { mode: adapter.mode, records, config, saveRecord, saveConfig, syncStatus, recordCarregado, consultarArquivo };
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 

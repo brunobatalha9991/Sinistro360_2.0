@@ -4,6 +4,7 @@ import { isAdmin } from "../data/auth";
 import { ehOperacional } from "../logic/conduta";
 import { semInteracaoCfg } from "../logic/ciAutomacao";
 import { dataLocalISO, addDias } from "../logic/agenda";
+import { aplicarAvisoDesempenho } from "../logic/notificacoes";
 import {
   indicesOperadores, montarFoto, registrarFoto, resumoRitmo, textoFechamento, idRitmo, idFechamento,
   dentroDoExpediente, passouDoFim, INTERVALO_FOTO_MIN, DIAS_GUARDADOS_RITMO,
@@ -79,8 +80,14 @@ export function useDesempenhoMonitor(currentUser) {
           .map((nt) => nt.alvoId));
         avisos.forEach(({ u, mudancas }) => {
           if (avisadosRecentes.has(u.id)) return;
-          pushNotif("__desempenho__", gestores.filter((g) => g !== u.id), `📊 ${u.nome}: ${mudancas.join(" • ")}`,
-            undefined, false, false, false, { tipo: "desempenho_mudanca", alvoId: u.id });
+          // Um aviso por gestor e por pessoa acompanhada, por dia, atualizado
+          // a cada mudança (antes cada mudança virava uma notificação nova).
+          const at = new Date().toISOString();
+          saveRecord("corp_notifs", (cur) => aplicarAvisoDesempenho(cur || [], {
+            gestores: gestores.filter((g) => g !== u.id), alvoId: u.id,
+            texto: `📊 ${u.nome}: ${mudancas.join(" • ")}`, at, hojeISO: hoje,
+            novoId: () => "ntf_" + Math.random().toString(36).slice(2, 9),
+          }));
         });
       }
     }

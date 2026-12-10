@@ -438,9 +438,22 @@ export function createPocketbaseAdapter(opts = {}) {
   }
   const pronto = iniciar();
 
+  // Notificações arquivadas (servidor/manutencao/arquivar_notificacoes.py):
+  // ficam fora da carga inicial e só são buscadas aqui, por página.
+  async function consultarArquivo({ userId, pagina = 1, porPagina = 50 }) {
+    const filtro = encodeURIComponent(`colecao="s360_notifs" && user_id="${String(userId).replace(/"/g, "")}"`);
+    const r = await api(`/api/collections/registros_arquivo/records?filter=${filtro}&sort=-at&page=${pagina}&perPage=${porPagina}&fields=json`);
+    if (!r.ok) throw new Error("Falha ao buscar arquivadas (" + r.status + ").");
+    const d = await r.json();
+    const itens = [];
+    d.items.forEach((x) => { try { itens.push(JSON.parse(x.json)); } catch { /* ignore */ } });
+    return { itens, total: d.totalItems, temMais: pagina < d.totalPages };
+  }
+
   return {
     mode: "pocketbase",
     pronto,
+    consultarArquivo,
     getAllRecords,
     getAllConfig,
     getSyncStatus() { return { ...syncStatus }; },

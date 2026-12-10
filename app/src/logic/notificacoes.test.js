@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { aplicarAlertaCI, resolverAlertasCI, resolverAlertasSuperados, tipoAlertaCI } from "./notificacoes";
+import { aplicarAlertaCI, aplicarAvisoDesempenho, resolverAlertasCI, resolverAlertasSuperados, tipoAlertaCI } from "./notificacoes";
 
 let seq = 0;
 const novoId = () => "n" + (++seq);
@@ -16,16 +16,42 @@ describe("família de alertas de CI parada", () => {
     expect(r.enviados).toEqual([]);
     expect(r.notifs).toHaveLength(1);
   });
-  it("alerta novo substitui o anterior (fica um só aberto) e não repete em 5 min", () => {
+  it("alerta repetido reaproveita a mesma notificação (contador), e não repete em 5 min", () => {
     let r = alerta([], "sem_interacao", 0);
+    const id = r.notifs[0].id;
     expect(alerta(r.notifs, "sem_interacao", 3).enviados).toEqual([]);
     r = alerta(r.notifs, "sem_interacao", 10);
-    const abertos = r.notifs.filter((n) => !n.tratadaEm);
-    expect(abertos).toHaveLength(1);
-    expect(r.notifs[0].resolvidaMotivo).toContain("substituída");
-    // Pedido de intervenção substitui o alerta comum.
-    r = alerta(r.notifs, "escalonamento_ci", 11);
+    expect(r.enviados).toEqual(["bru"]);
+    expect(r.notifs).toHaveLength(1);
+    expect(r.notifs[0]).toMatchObject({ id, read: false, at: at(10), contagem: 2, primeiroAlertaEm: at(0) });
+    r = alerta(r.notifs, "sem_interacao", 20);
+    expect(r.notifs).toHaveLength(1);
+    expect(r.notifs[0].contagem).toBe(3);
+    // Pedido de intervenção substitui o alerta comum (tipo diferente: registro novo).
+    r = alerta(r.notifs, "escalonamento_ci", 21);
     expect(r.notifs.filter((n) => !n.tratadaEm).map((n) => n.tipo)).toEqual(["escalonamento_ci"]);
+    expect(r.notifs.find((n) => n.tipo === "sem_interacao").resolvidaMotivo).toContain("substituída");
+  });
+  it("alerta reaproveitado volta limpo: não lido, sem 'avaliado', sem 'apagado'", () => {
+    let r = alerta([], "escalonamento_ci", 0);
+    const usado = { ...r.notifs[0], read: true, tratadaEm: at(1), avaliadoEm: at(1), apagadaEm: at(2), alarmeDispensado: true, resolvidaMotivo: "x" };
+    r = alerta([usado], "escalonamento_ci", 30);
+    expect(r.notifs).toHaveLength(1);
+    const n = r.notifs[0];
+    expect(n.read).toBe(false);
+    ["tratadaEm", "avaliadoEm", "apagadaEm", "alarmeDispensado", "resolvidaMotivo"].forEach((k) => expect(n[k]).toBeUndefined());
+  });
+  it("aviso de desempenho: um por gestor/pessoa/dia, atualizado; dia seguinte = novo", () => {
+    let id = 0;
+    const base = { alvoId: "op1", novoId: () => "d" + (++id) };
+    let n = aplicarAvisoDesempenho([], { ...base, gestores: ["g1", "g2"], texto: "A", at: at(0), hojeISO: "2026-10-28" });
+    expect(n).toHaveLength(2);
+    n = n.map((x) => ({ ...x, read: true }));
+    n = aplicarAvisoDesempenho(n, { ...base, gestores: ["g1", "g2"], texto: "B", at: at(30), hojeISO: "2026-10-28" });
+    expect(n).toHaveLength(2);
+    expect(n.every((x) => x.text === "B" && x.read === false && x.contagem === 2)).toBe(true);
+    n = aplicarAvisoDesempenho(n, { ...base, gestores: ["g1"], texto: "C", at: at(40), hojeISO: "2026-10-29" });
+    expect(n).toHaveLength(3);
   });
   it("pessoas diferentes não se bloqueiam", () => {
     const r = alerta([], "escalonamento_ci", 0, ["bru"]);

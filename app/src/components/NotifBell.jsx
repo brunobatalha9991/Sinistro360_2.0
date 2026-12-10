@@ -171,6 +171,7 @@ export function NotifLista({ list, onAbrir, selecao, onAlternarSelecao, abrirCIN
             {n.acompanhamento && <span className="badge orange" style={{ marginRight: 6 }}>👁 Acompanhamento</span>}
             {n.tipo === "escalonamento_ci" && <span className="badge purple" style={{ marginRight: 6 }}>Pedido de intervenção</span>}
             {n.tipo === "mencao" && <span className="badge amber" style={{ marginRight: 6 }}>@ Marcação</span>}
+            {n.contagem > 1 && <span className="badge gray" style={{ marginRight: 6 }} title={n.primeiroAlertaEm ? "Primeiro alerta: " + new Date(n.primeiroAlertaEm).toLocaleString("pt-BR") : undefined}>{n.contagem}º alerta</span>}
             {titulo}
           </div>
           <div className="nt-sub">{n.text} • {w}</div>

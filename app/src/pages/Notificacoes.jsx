@@ -22,7 +22,7 @@ const PASSO = 50;
 // as marcadas. Trocar o filtro limpa a seleção, pra nenhuma ação cair em
 // notificação que não está à vista.
 export function Notificacoes() {
-  const { records } = useData();
+  const { records, consultarArquivo } = useData();
   const { currentUser } = useAuth();
   const actions = useTasksActions();
   const [leitura, setLeitura] = useState("todas");
@@ -121,8 +121,67 @@ export function Notificacoes() {
         )}
       </div>
 
+      {consultarArquivo && currentUser && <Arquivadas consultar={consultarArquivo} userId={currentUser.id} />}
+
       {/* CI aberta a partir de uma notificação: por cima da lista, sem sair do módulo. */}
       <TaskModal />
+    </div>
+  );
+}
+
+// Notificações antigas que foram para o arquivo (não carregam ao abrir o
+// sistema) — buscadas no servidor só quando a pessoa pede, de 50 em 50.
+function Arquivadas({ consultar, userId }) {
+  const [aberto, setAberto] = useState(false);
+  const [itens, setItens] = useState([]);
+  const [pagina, setPagina] = useState(0);
+  const [total, setTotal] = useState(null);
+  const [temMais, setTemMais] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  async function carregar(p) {
+    setCarregando(true);
+    setErro("");
+    try {
+      const r = await consultar({ userId, pagina: p });
+      setItens((cur) => (p === 1 ? r.itens : [...cur, ...r.itens]));
+      setPagina(p);
+      setTotal(r.total);
+      setTemMais(r.temMais);
+    } catch (e) {
+      setErro(e.message || "Falha ao buscar arquivadas.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <div style={{ textAlign: "center", margin: "12px 0" }}>
+        <button type="button" className="btn ghost sm" onClick={() => { setAberto(true); carregar(1); }}>
+          🗄 Ver notificações arquivadas
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="card notif-pagina">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <strong>🗄 Arquivadas{total != null ? ` (${total})` : ""}</strong>
+        <button type="button" className="btn ghost sm" onClick={() => setAberto(false)}>Fechar</button>
+      </div>
+      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+        Notificações lidas antigas e alertas já resolvidos saem da lista principal pra deixar o sistema mais leve — ficam guardadas aqui.
+      </p>
+      {erro && <div className="status err">{erro}</div>}
+      {!itens.length && !carregando && !erro ? <EmptyState>Nenhuma notificação arquivada.</EmptyState> : <NotifLista list={itens} abrirCINoLugar />}
+      {carregando && <p className="muted" style={{ textAlign: "center" }}>Carregando...</p>}
+      {temMais && !carregando && (
+        <div style={{ textAlign: "center", marginTop: 10 }}>
+          <button type="button" className="btn sec sm" onClick={() => carregar(pagina + 1)}>Carregar mais</button>
+        </div>
+      )}
     </div>
   );
 }
