@@ -5,7 +5,8 @@ Move da tabela `registros` (colecao s360_notifs) para `registros_arquivo`,
 que o sistema não carrega ao abrir — continua consultável no módulo
 Notificações ("Ver arquivadas"). Reverter: desarquivar.py.
 
-Vai pro arquivo SÓ notificação LIDA que:
+Vai pro arquivo aviso automático (agenda/desempenho) NÃO LIDO com mais de
+30 dias, e notificação LIDA que:
   - tem mais de 30 dias, ou
   - é alerta de CI já resolvido/substituído com mais de 7 dias, ou
   - é aviso de mudança de desempenho (📊) com mais de 7 dias;
@@ -24,6 +25,7 @@ import sys
 
 TIPOS_ALERTA_CI = ("escalonamento_ci", "sem_interacao", "sem_interacao_criador")
 MARCADORES = ("desempenho_fechamento", "dica")
+AVISOS_AUTOMATICOS = ("agenda_feedback", "desempenho_mudanca")
 
 
 def eh_alerta_ci(n):
@@ -63,12 +65,15 @@ def main():
 
     mover = []
     for rid, doc_id, js, n in notifs:
-        if n.get("read") is not True:
-            continue
         if n.get("tipo") in MARCADORES or rid in protegidas:
             continue
         quando = str(n.get("at") or "")
         if not quando:
+            continue
+        if n.get("read") is not True:
+            # Não lida só sai se for aviso automático (agenda/desempenho) com +30 dias.
+            if n.get("tipo") in AVISOS_AUTOMATICOS and quando < lim30:
+                mover.append((rid, doc_id, js, n.get("userId") or "", quando))
             continue
         velha = quando < lim30
         alerta_resolvido = eh_alerta_ci(n) and n.get("tratadaEm") and quando < lim7
