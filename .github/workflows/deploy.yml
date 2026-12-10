@@ -32,20 +32,12 @@ jobs:
 
       - name: Build
         working-directory: app
-        # Aponta para o Firebase real só se os secrets estiverem configurados
-        # em Settings → Secrets and variables → Actions. Sem eles, o build
-        # sai em modo offline (mesmo comportamento seguro do dia a dia).
+        # Desde 2026-12-10 o sistema roda no servidor próprio (VPS) e o
+        # GitHub Pages só redireciona para lá (script em app/index.html).
+        # Este build é OFFLINE de propósito: não conecta no Firebase nem
+        # carrega chave nenhuma — nada daqui gera custo ou expõe segredo.
         env:
-          VITE_DATA_SOURCE: ${{ secrets.VITE_FIREBASE_PROJECT_ID != '' && 'firebase' || 'offline' }}
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          # Sem este secret, o módulo "Assistente IA" fica desabilitado no
-          # site publicado (mesmo comportamento seguro do dia a dia).
-          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+          VITE_DATA_SOURCE: offline
         run: npm run build
 
       - uses: actions/configure-pages@v5
