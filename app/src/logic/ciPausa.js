@@ -23,6 +23,16 @@ export const TIPOS_PAUSA = {
 };
 export const ATENDIMENTOS_EMERGENCIAIS = ["assistencia_24h", "carro_reserva"];
 export const TOLERANCIA_PAUSA_MIN = 30;
+// Trava contra "cabo de guerra": depois de redirecionar, a CI não é devolvida
+// antes de ESTAVEL_MIN; depois de devolver, não é redirecionada de novo antes
+// disso. Aparelhos com relógio/fuso diferentes discordavam por segundos (ou
+// horas) se a pausa estava valendo e se desfaziam sem parar — 14/12/2026:
+// 39 mil gravações e 1.590 comentários numa CI só (também 02/12 e 10/12).
+export const ESTAVEL_MIN = 3;
+function recente(iso, agora) {
+  const ms = new Date(iso || 0).getTime();
+  return !isNaN(ms) && agora.getTime() - ms < ESTAVEL_MIN * 60000;
+}
 
 function normalizar(s) {
   return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -99,6 +109,8 @@ export function processarPausasCI(tasks, users, blocos, feedbacks, agora = new D
 
     if (!red) {
       if (!emPausa.length) return t;
+      const anterior = t.redirecionamentoPausa;
+      if (anterior && !anterior.ativo && recente(anterior.encerradoEm, agora)) return t;
       const motivos = {};
       emPausa.forEach((id) => { motivos[id] = { tipo: pausaDe(id).tipo, desde: at }; });
       const atuais = t.destinatarios || [];
@@ -136,6 +148,7 @@ export function processarPausasCI(tasks, users, blocos, feedbacks, agora = new D
       };
     }
     if (emPausa.length) return t;
+    if (recente(red.desde, agora)) return t;
 
     // Todas as pausas terminaram: volta para os destinatários originais.
     const motivoIds = Object.keys(red.motivos || {});

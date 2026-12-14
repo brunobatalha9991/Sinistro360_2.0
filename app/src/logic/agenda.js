@@ -99,6 +99,14 @@ export const DIAS_SEMANA = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, 
 
 // ---------- datas e horas (locais) ----------
 function pad2(n) { return String(n).padStart(2, "0"); }
+// As automações (pausa/almoço, ausência, sem interação, desempenho) usam a
+// hora LOCAL do aparelho. Aparelho fora do horário de Brasília (ex.: o agente
+// de IA rodando na VPS em UTC) calcularia outros horários e "brigaria" com os
+// demais — em 14/12/2026 isso gerou um loop de 39 mil gravações numa CI.
+// Só aparelhos em UTC-3 executam automações.
+export function noFusoDeBrasilia(d = new Date()) {
+  return d.getTimezoneOffset() === 180;
+}
 export function dataLocalISO(d = new Date()) {
   return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
 }

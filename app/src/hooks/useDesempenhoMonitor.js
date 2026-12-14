@@ -3,7 +3,7 @@ import { useData } from "../data/DataProvider.jsx";
 import { isAdmin } from "../data/auth";
 import { ehOperacional } from "../logic/conduta";
 import { semInteracaoCfg } from "../logic/ciAutomacao";
-import { dataLocalISO, addDias } from "../logic/agenda";
+import { dataLocalISO, addDias, noFusoDeBrasilia } from "../logic/agenda";
 import { aplicarAvisoDesempenho } from "../logic/notificacoes";
 import {
   indicesOperadores, montarFoto, registrarFoto, resumoRitmo, textoFechamento, idRitmo, idFechamento,
@@ -32,7 +32,7 @@ export function useDesempenhoMonitor(currentUser) {
     return () => clearInterval(id);
   }, []);
 
-  const prontos = ["corp_desempenho_ritmo", "corp_tasks", "corp_users", "corp_claims", "corp_overrides", "corp_agenda", "corp_agenda_feedback"].every((k) => recordCarregado(k));
+  const prontos = noFusoDeBrasilia() && ["corp_desempenho_ritmo", "corp_tasks", "corp_users", "corp_claims", "corp_overrides", "corp_agenda", "corp_agenda_feedback"].every((k) => recordCarregado(k));
   const userId = currentUser && currentUser.id;
   const gestor = isAdmin(currentUser);
   const operador = ehOperacional(currentUser);

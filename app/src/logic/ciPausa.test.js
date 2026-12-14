@@ -56,6 +56,21 @@ describe("redirecionamento de CI emergencial", () => {
     expect(t.comments.at(-1).text).toContain("encerramento do horário de almoço de Luiz");
     expect(redirecionamentosPendentesCiente([t], "bru")).toHaveLength(0);
   });
+  it("não fica em cabo de guerra: nem devolve nem redireciona de novo em menos de 3 min", () => {
+    // Aparelho A (relógio adiantado) vê a pausa começar e redireciona.
+    const a = processarPausasCI([ci()], users, [almocoLuiz], [], h(12, 0)).tasks[0];
+    expect(a.redirecionamentoPausa.ativo).toBe(true);
+    // Aparelho B (relógio atrasado, 11:59) acha que a pausa não começou: não desfaz.
+    const b = processarPausasCI([a], users, [almocoLuiz], [], h(11, 59));
+    expect(b.tasks[0]).toBe(a);
+    // Fim da pausa: A devolve às 13:00; B (12:59) acha que ainda é almoço: não redireciona de novo.
+    const dev = processarPausasCI([a], users, [almocoLuiz], [], h(13, 0)).tasks[0];
+    expect(dev.redirecionamentoPausa.ativo).toBe(false);
+    expect(processarPausasCI([dev], users, [almocoLuiz], [], h(12, 59)).tasks[0]).toBe(dev);
+    // Pausa real seguinte (depois da trava) continua funcionando.
+    const cafe = { ...almocoLuiz, id: "b2", titulo: "Café", presetId: "ap_cafe", inicio: "15:00", fim: "15:15" };
+    expect(processarPausasCI([dev], users, [almocoLuiz, cafe], [], h(15, 1)).eventos[0].tipo).toBe("redirecionada");
+  });
   it("só vale para Assistência 24h e Carro Reserva em aberto", () => {
     expect(processarPausasCI([ci({ tipoAtendimento: "sinistro" })], users, [almocoLuiz], [], h(12, 5)).eventos).toHaveLength(0);
     expect(processarPausasCI([ci({ status: "Concluído" })], users, [almocoLuiz], [], h(12, 5)).eventos).toHaveLength(0);

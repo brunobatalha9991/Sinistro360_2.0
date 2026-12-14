@@ -164,3 +164,12 @@ describe("modeloDoDia", () => {
     expect(novos[1]).toMatchObject({ titulo: "Reunião X", icone: "🤝", cor: "#123456", lembreteMin: 10, descricao: "pauta", presetId: null });
   });
 });
+
+describe("noFusoDeBrasilia", () => {
+  it("só aceita aparelho em UTC-3", async () => {
+    const { noFusoDeBrasilia } = await import("./agenda");
+    expect(noFusoDeBrasilia({ getTimezoneOffset: () => 180 })).toBe(true);
+    expect(noFusoDeBrasilia({ getTimezoneOffset: () => 0 })).toBe(false);
+    expect(noFusoDeBrasilia({ getTimezoneOffset: () => 240 })).toBe(false);
+  });
+});
